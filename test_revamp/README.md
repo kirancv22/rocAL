@@ -51,6 +51,43 @@ test_revamp/
 Legacy `tests/{cpp_api,python_api,pybind,testScripts}` is **frozen** and is still the only
 tree wired into the top-level CMake (`add_subdirectory(tests/cpp_api)`).
 
+## Samples vs. tests (examples move to a top-level `samples/`, deferred)
+
+This suite counts only things that can fail as *tests*. Several legacy `tests/` directories are
+user-facing **examples** — runnable demos with no pass/fail assertion, not wired into CTest
+(no `add_test`). They are useful as documentation but must not inflate the test count. The target
+is to move them, at cut-over, to a **top-level `samples/`** directory — a *sibling* of `tests/`,
+**not** `tests/samples/`, so the path itself reads as "not a test."
+
+**Eventually moved to `samples/`** (unreferenced today — no active `add_test`):
+
+| From (legacy) | Why it is a sample, not a test |
+|---|---|
+| `tests/cpp_api/audio_tests/` | demo app; never referenced in CTest |
+| `tests/cpp_api/external_source/` | demo app; never referenced |
+| `tests/cpp_api/image_augmentation/` | demo app; never referenced |
+| `tests/cpp_api/multiple_dataloaders_test/` | demo app; never referenced |
+| `tests/cpp_api/voxel_augmentations_test/` | demo app; never referenced |
+| `tests/cpp_api/dataloader/` | `add_test` commented out ("TBD – non-functional with database") |
+| `tests/cpp_api/dataloader_tf/` | `add_test` commented out ("TBD – non-functional with tf dataset") |
+| `tests/python_api/*` (reader/demo scripts) | none wired into CTest: `caffe*/cifar10/coco/numpy/web_dataset/external_source` readers, framework loaders (`pytorch_*`, `tf_*`, `jax_*`), `decoder.py`, `pipeline*.py`, `video_pipeline.py`, `*_example.py` |
+
+**Stay as real tests** (registered with `add_test`): `unit_tests`, `basic_test`,
+`dataloader_multithread`, `serialization_test`, `checkpoint_test`, `video_tests`, and the
+benchmarks `performance_tests` / `performance_tests_with_depth`. (`tests/pybind/` is also a real
+registered test suite, but it is intentionally **dropped**, not reclassified — no pybind here.)
+
+**Why defer the move (not now):**
+- The legacy tree is deliberately kept **frozen** while the new suite is built, so nothing is
+  relocated yet.
+- These dirs are referenced *outside* the test tree — packaging/install rules and docs/tutorials
+  point at `tests/cpp_api/...` and `tests/python_api/...`. Moving them is a real change (those
+  references must be updated), not a rename, so it belongs with the cut-over rather than
+  mid-development.
+- The cut-over already has a natural moment for it (delete legacy `tests/`, rename
+  `test_revamp/ → tests/`); landing `samples/` in that same step keeps the final `tests/` tree
+  tests-only.
+
 ## What is implemented, covered, and pending
 
 ### Implemented — the harness (`cpp_api/src/framework/`)
@@ -131,5 +168,8 @@ artifacts, and are either fixed or recorded in the skip list with evidence):
 5. **Switch the build:** change the top-level `CMakeLists.txt` from
    `add_subdirectory(tests/cpp_api)` to the `test_revamp/cpp_api` project (one line), and point
    CI at the new runners.
-6. **Delete** the legacy `tests/` tree and **rename** `test_revamp/` → `tests/`. Because
-   `cpp_api`/`python_api` already match the legacy names, nothing downstream has to change.
+6. **Move examples out, delete, rename.** Relocate the example/demo dirs to a new top-level
+   `samples/` (see "Samples vs. tests"), updating the install/doc references that point at them;
+   **delete** the remaining legacy `tests/` tree; and **rename** `test_revamp/` → `tests/`.
+   Because `cpp_api`/`python_api` already match the legacy names, nothing downstream has to
+   change, and the final `tests/` tree contains tests only.
