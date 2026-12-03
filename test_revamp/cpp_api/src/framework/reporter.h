@@ -3,9 +3,9 @@
 // A compact console reporter, modelled on RPP #11802's framework/reporter.hpp. The op grid
 // produces many cases, most passing or skipped, so GoogleTest's one-block-per-case output
 // buries the few lines that matter. This prints:
-//   * a banner naming the backend, fixtures and the RPP / reference versions that decide
-//     attribution (so a failing run records which kernel / reference it ran against),
-//   * every failure in full where it happens (the attribution verdict included),
+//   * a banner naming the backend, fixtures and the installed RPP version (the kernel behind
+//     the oracle, so a failing run records what it ran against),
+//   * every failure in full where it happens,
 //   * one summary line per suite, and a final tally.
 // Skipped cases are only counted; the skip list is the record of what they are.
 //

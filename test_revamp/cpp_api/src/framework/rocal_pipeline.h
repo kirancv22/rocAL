@@ -37,9 +37,8 @@ HostTensor RunOp(const std::string& fixture_dir, const TestParam& p, const OpBui
 // the build tree. Never falls back to ROCAL_DATA_PATH.
 std::string FixtureDir();
 
-// One-line version banner for the run header: the installed RPP version (so the kernel under
-// the oracle is recorded) and the pinned reference SHA used by the attribution arm. Printed by
-// main() so a failing run names exactly what it ran against.
+// One-line version banner for the run header: the installed RPP version, so the kernel behind
+// the oracle is recorded. Printed by main() so a failing run names exactly what it ran against.
 std::string VersionBanner();
 
 }  // namespace rocal_test

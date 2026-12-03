@@ -47,8 +47,6 @@ endif()
 enable_testing()
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/gtest.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/grouped_tests.cmake)
-# RPP reference models for the attribution arm (defines the rpp::test_reference INTERFACE target).
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/rpp_reference.cmake)
 
 # ---- Skip list: generated at build time, never committed --------------------------------
 # ../common/skip_list.py is the single source of truth (shared with the Phase 0 comparator).

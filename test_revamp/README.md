@@ -4,7 +4,28 @@ A self-contained, **independent** rewrite of rocAL's test suite that can actuall
 lives in its own top-level folder so the legacy `tests/` tree stays completely untouched while
 this is developed, and so the eventual cut-over from CTest to the new suite is a single move.
 
-Design, oracle model, skip-list policy, tolerances and CI tiers: [`../TESTING.md`](../TESTING.md).
+## How the suite decides pass/fail (oracle model)
+
+rocAL is a thin layer over RPP: a rocAL op (`node_*.cpp`) calls MIVisionX `amd_rpp`
+(`vxExtRpp*`), which calls an RPP kernel (`rppt_*`). For each op the suite compares two
+computations of the **same** operation on the **same** decoded image:
+
+- **A** — rocAL's output, produced through the full rocAL → amd_rpp → RPP path.
+- **K** — the kernel alone, a direct in-process `rppt_*` call on the same buffer (the "oracle").
+
+A case passes when `A ≈ K` within the op's tolerance. Because A and K share the same kernel,
+any `A ≠ K` is isolated to rocAL's own marshalling (how it hands parameters, layout and buffers
+to RPP) — which is exactly the layer this suite exists to test.
+
+> An earlier design had a third arm **R** (an independent host reference, vendored from RPP) to
+> attribute a failure to the RPP kernel itself. **R has been removed**: the suite is pure
+> **A-vs-K**. Every mismatch is reported as a rocAL-side issue to investigate. If kernel-level
+> attribution is ever needed again, it can be reintroduced as an isolated optional arm without
+> touching the A-vs-K core.
+
+Tolerances are assigned per op class (`PointwiseInt`, `PointwiseFloat`, `Geometric`); the skip
+list records which cases are known-failing and why. Both are shared with the Phase 0 Python
+comparator so the two layers never disagree about what "pass" means.
 
 ## Layout
 
@@ -13,36 +34,71 @@ Subfolder names mirror the legacy `tests/` names where the meaning is the same (
 
 ```
 test_revamp/
-  common/            Phase 0   skip_list.txt (present), image_comparison.py (to add)  — shared
-  test_scripts/      Phase 0   run_cpp_unit_tests.sh, run_python_unit_tests.sh (to add) — fail-fast, non-invasive
+  common/            Phase 0   skip_list.py (source of truth), image_comparison.py — shared
+                               skip_list.txt is GENERATED at build time (git-ignored)
+  test_scripts/      Phase 0   run_cpp_unit_tests.sh, run_python_unit_tests.sh — fail-fast wrappers
   cpp_api/           Phase 1   C++ GTest suite (own independent CMake project)
     CMakeLists.txt             own project(); BUILD_TESTING gate; installs its binary
     cmake/{gtest,grouped_tests}.cmake
-    src/{main.cpp, framework/, tests/{augmentations,nonrpp,pipeline,...}}
-    selftest/                  framework_selftest.cpp — proves the framework can fail
+    src/main.cpp               entry point + run banner (backend, fixtures, RPP version)
+    src/framework/             the harness (see "Implemented" below)
+    src/tests/{augmentations,nonrpp,pipeline}/   the op suites
+    selftest/                  framework_selftest.cpp — proves the framework itself can fail
   fixtures/          Phase 1   generate_fixtures.py — synthetic data, no stored goldens
   python_api/        Phase 2+  pytest suite (slot reserved)
-  test_categories.yaml  Phase 6  CI tier definitions (reserved)
 ```
 
 Legacy `tests/{cpp_api,python_api,pybind,testScripts}` is **frozen** and is still the only
 tree wired into the top-level CMake (`add_subdirectory(tests/cpp_api)`).
 
-## Where each piece lands, by phase
+## What is implemented, covered, and pending
 
-| Path | Phase | Plan ref | Status |
-|---|---|---|---|
-| `common/skip_list.py` | 0 | §2.2, §3.1 | present (source of truth; from PR #1) |
-| `common/skip_list.txt` | 0 + 1 | §2.2, §3.1 | present (generated from `skip_list.py`) |
-| `common/image_comparison.py` | 0 | §1.2, §3.1 | present (honest, de-duplicated; from PR #1) |
-| `test_scripts/run_*_unit_tests.sh` | 0 | §3.1 | present (non-invasive wrappers; from PR #1) |
-| `cpp_api/` harness (`CMakeLists`, `cmake/`, `main.cpp`, `framework/`) | 1 | §2.1, §2.2, §3.2 | present |
-| `cpp_api/src/tests/augmentations/` (vs `rppt_*` oracle) | 1 | §2.4, §3.2 | brightness template present; families porting |
-| `cpp_api/src/tests/nonrpp/` (distribution + callback) | 1 | §2.4 | present |
-| `fixtures/generate_fixtures.py` (JPEG slice now) | 1 | §2.5, §3.2 | present; container formats in Phase 4 |
-| `python_api/` pytest suite | 2+ | §3.3–§3.6 | reserved slot |
-| `test_categories.yaml` | 6 | §2.6, §3.7 | reserved slot |
-| `samples/` move (out of legacy `tests/`) | 1 | §2.1, §3.2 | deferred (legacy kept untouched for now) |
+### Implemented — the harness (`cpp_api/src/framework/`)
+
+The framework is complete enough to write and run op suites today:
+
+| File | Responsibility |
+|---|---|
+| `host_tensor.{h,cpp}` | pure-CPU `HostTensor`, the `Backend`/`DType`/`Layout` enums, and the tolerance-aware comparator |
+| `grid.{h,cpp}` | the parameter grid (Backend × DType × Layout × Size) and greppable case names |
+| `tolerance.{h,cpp}` | `OpClass` (PointwiseInt / PointwiseFloat / Geometric) → tolerance |
+| `rocal_pipeline.{h,cpp}` | `DecodeFixture` and `RunOp` — drive a one-image rocAL pipeline (produces **A**) |
+| `rpp_oracle.{h,cpp}` | in-process `rppt_*` calls on the host backend (produces **K**) |
+| `skip_list.{h,cpp}` | reads the generated `skip_list.txt`; honors `ROCAL_TEST_NO_SKIP_LIST` / `ROCAL_RUN_SKIPPED` |
+| `tensor_assert.h` | `EXPECT_TENSOR_NEAR` GoogleTest glue |
+| `reporter.h` | compact console reporter (`ROCAL_TEST_PLAIN_OUTPUT=1` to disable) |
+| `tests/op_test_base.h` | `RocalOpTest` base fixture; per-op `OpName()`, skip-on-SetUp, `GridU8()` |
+| `selftest/framework_selftest.cpp` | pure-CPU checks of the framework; builds with no rocAL/RPP present |
+
+### Covered — op suites written so far (worked examples / templates)
+
+These exist as the pattern to copy, **not** as full coverage. Each follows:
+`DecodeFixture → RunOp(rocalXxxFixed) → CallRppXxx → EXPECT_TENSOR_NEAR`, over `GridU8()`.
+
+| Suite file | Ops | Oracle |
+|---|---|---|
+| `augmentations/brightness_test.cpp` | Brightness | `CallRppBrightness` (A-vs-K) |
+| `augmentations/color_ops_test.cpp` | Gamma, Contrast, Exposure, ColorTemperature | A-vs-K |
+| `augmentations/effects_ops_test.cpp` | Vignette | A-vs-K |
+| `augmentations/flip_test.cpp` | Flip | A-vs-K |
+| `nonrpp/distribution_test.cpp` | UniformDistribution, NormalDistribution, PythonFunction | property/contract (no pixel oracle) |
+| `pipeline/decode_fixture_test.cpp` | — | decode sanity: fixture decodes to a well-formed tensor |
+
+That is **7 RPP-backed ops** (with matching `CallRpp*` oracles) + 3 non-RPP contract tests +
+1 pipeline sanity test.
+
+### Pending
+
+- **Op coverage:** the remaining ~68 RPP-backed ops and the full 146-case port from the legacy
+  `unit_tests.cpp` switch. Each is a new `*_test.cpp` + a `CallRpp*` oracle, following the
+  brightness template.
+- **Wider grid:** F16/F32 dtypes (the oracle currently materializes U8 only — `GridU8()`).
+- **Readers / decoders / full-pipeline suites.**
+- **Phases 2–6:** pytest API suite (`python_api/`), API-contract tests, fixture formats beyond
+  JPEG, reader matrix, CI tiering (`test_categories.yaml`).
+- **Validation:** nothing here has been built or run against real rocAL + RPP yet (no GPU/ROCm
+  in the dev environment). Only `rocal_framework_selftest` (pure CPU) is independently runnable.
+  Phase 0 (skip list + comparator + runners) was validated on gfx1201 in the originating PR.
 
 ## Running the C++ suite (Phase 1, standalone)
 
@@ -57,14 +113,23 @@ rocAL and RPP are found at `ROCM_PATH`.
 
 ## Cut-over plan (CTest → GTest)
 
-Because the suite is one isolated top-level folder, retiring the legacy tree at the end is
-mechanical and low-risk:
+Because the suite is one isolated top-level folder, retiring the legacy tree is mechanical and
+low-risk. Each step is gated on the previous one being **stabilized and its captured defects
+validated** (i.e. the new suite's failures are confirmed to be real rocAL issues, not test
+artifacts, and are either fixed or recorded in the skip list with evidence):
 
-1. **Parallel (now):** legacy stays wired into CI; `test_revamp/` builds standalone, non-gating.
-2. **Stabilize:** reach op-coverage parity, then run `test_revamp/` in CI as a non-gating job,
-   then flip it to gating once green.
-3. **Flip:** change the top-level `CMakeLists.txt` from `add_subdirectory(tests/cpp_api)` to the
-   `test_revamp/cpp_api` project (one line), and point CI at the new runners.
-4. **Delete** the legacy `tests/` tree.
-5. **Rename** `test_revamp/` → `tests/`. Because `cpp_api`/`python_api` already match the legacy
-   names, nothing downstream has to change.
+1. **Parallel (now):** legacy stays wired into CI and remains the gating suite; `test_revamp/`
+   builds standalone and is **not** part of the top-level build.
+2. **Stabilize:** grow op coverage toward parity with the legacy suite. Run `test_revamp/`
+   in CI as a **non-gating** job and triage every failure — fix the rocAL bug, or add a
+   skip-list entry with evidence. The suite is "stabilized" when the non-gating job is green
+   and every skip has a validated reason.
+3. **Validate defects:** confirm the issues this suite surfaces are genuine (reproduced,
+   root-caused to rocAL/amd_rpp marshalling) before relying on it as a gate.
+4. **Flip to gating:** make the `test_revamp/` CI job gating, with the legacy suite still
+   running alongside for one release as a safety net.
+5. **Switch the build:** change the top-level `CMakeLists.txt` from
+   `add_subdirectory(tests/cpp_api)` to the `test_revamp/cpp_api` project (one line), and point
+   CI at the new runners.
+6. **Delete** the legacy `tests/` tree and **rename** `test_revamp/` → `tests/`. Because
+   `cpp_api`/`python_api` already match the legacy names, nothing downstream has to change.

@@ -13,9 +13,9 @@
 
 int main(int argc, char** argv) {
     ::testing::InitGoogleTest(&argc, argv);
-    // Banner records what decides attribution: the backend, the fixtures, and (when the
-    // attribution arm is linked) the installed RPP version and the pinned reference SHA, so a
-    // failing run names which kernel / reference it ran against.
+    // Banner records what the run compared against: the backend, the fixtures and the installed
+    // RPP version (the kernel behind the oracle K), so a failing run names exactly what it ran
+    // against.
     const std::string banner =
         std::string("backend : ") + rocal_test::ToString(rocal_test::CurrentBackend()) +
         "\nfixtures: " + rocal_test::FixtureDir() +

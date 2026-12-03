@@ -18,13 +18,7 @@ std::string VersionBanner() {
     rpp = "RPP: " + std::to_string(RPP_VERSION_MAJOR) + "." +
           std::to_string(RPP_VERSION_MINOR) + "." + std::to_string(RPP_VERSION_PATCH);
 #endif
-    std::string ref = "reference SHA: ";
-#ifdef ROCAL_RPP_REFERENCE_SHA
-    ref += ROCAL_RPP_REFERENCE_SHA;
-#else
-    ref += "unpinned (attribution arm not linked)";
-#endif
-    return rpp + "  |  " + ref;
+    return rpp;
 }
 
 RocalTensorLayout ToRocalLayout(Layout l) {
