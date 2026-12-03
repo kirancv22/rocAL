@@ -11,14 +11,14 @@
 #   1. `set -e -o pipefail` -- any failing invocation now aborts the script loudly instead
 #      of being silently swallowed until the final comparator call reports a confusing,
 #      indirect failure.
-#   2. The final comparison call uses test/common/image_comparison.py instead of
+#   2. The final comparison call uses test_revamp/common/image_comparison.py instead of
 #      tests/python_api/image_comparison.py -- the new comparator has no name-based
-#      auto-pass and uses the explicit skip list in test/common/skip_list.py instead
+#      auto-pass and uses the explicit skip list in test_revamp/common/skip_list.py instead
 #      (see that file for exactly which cases are skipped and why).
 #   3. The five op groups that unit_tests.sh fully comments out (resize_crop_mirror,
 #      phase, bitwise_and/or/xor, remap, warp_perspective-on-host) are re-enabled here
 #      so they actually execute. Their expected-to-fail verdicts are handled by the skip
-#      list, not by never running them -- see test/README.md "Validation" for the real
+#      list, not by never running them -- see test_revamp/README.md "Validation" for the real
 #      local re-run that confirmed each is still blocked by an open upstream RPP defect.
 
 set -e -o pipefail
@@ -144,7 +144,7 @@ do
         python"$ver" "$unit_test_py" --image-dataset-path "$caffe2_classification_path" --reader-type "caffe2_classification" --augmentation-name center_crop --batch-size $batch_size  --max-width $width --max-height $height --color-format $rgb  --$backend_arg -f "${output_path}CropCenter_${rgb_name[$rgb]}_${device_name}"
         # Re-enabled (was commented out in unit_tests.sh under ROCM-33746/AICV-206). Expected to
         # be caught by the "ResizeCropMirror_*" skip-list entry -- see
-        # test/common/skip_list.py and test/README.md "Validation".
+        # test_revamp/common/skip_list.py and test_revamp/README.md "Validation".
         python"$ver" "$unit_test_py" --image-dataset-path "$caffe2_classification_path" --reader-type "caffe2_classification" --augmentation-name resize_crop_mirror --batch-size $batch_size  --max-width $width --max-height $height --color-format $rgb  --$backend_arg -f "${output_path}ResizeCropMirror_${rgb_name[$rgb]}_${device_name}"
         python"$ver" "$unit_test_py" --image-dataset-path "$caffe2_classification_path" --reader-type "caffe2_classification" --augmentation-name snow --batch-size $batch_size  --max-width $width --max-height $height --color-format $rgb  --$backend_arg -f "${output_path}Snow_${rgb_name[$rgb]}_${device_name}"
 
@@ -208,7 +208,7 @@ do
         # (default bilinear interpolation), an open RPP defect unrelated to these kernels
         # themselves. Empirically re-confirmed locally on gfx1201: HOST fails for real, HIP
         # passes cleanly -- see the matching "_host"-suffixed entries in
-        # test/common/skip_list.py and test/README.md "Validation" for the exact numbers. Only
+        # test_revamp/common/skip_list.py and test_revamp/README.md "Validation" for the exact numbers. Only
         # the HOST verdict is skipped; HIP is verified for real.
         python"$ver" "$unit_test_py" --image-dataset-path "$image_path" --augmentation-name phase --batch-size $batch_size --max-width $width --max-height $height --color-format $rgb --$backend_arg -f "${output_path}Phase_${rgb_name[$rgb]}_${device_name}"
         python"$ver" "$unit_test_py" --image-dataset-path "$image_path" --augmentation-name threshold --batch-size $batch_size --max-width $width --max-height $height --color-format $rgb --$backend_arg -f "${output_path}Threshold_${rgb_name[$rgb]}_${device_name}"
@@ -216,7 +216,7 @@ do
         # bug that blackens in-bounds output on HOST). The real, empirical re-run on gfx1201 shows
         # the OPPOSITE of that legacy assumption: HOST passes cleanly and HIP fails reproducibly.
         # The "WarpPerspective_*_hip" skip-list entry suppresses only the HIP verdict; HOST is
-        # verified for real. See test/common/skip_list.py and test/README.md "Validation" -- this
+        # verified for real. See test_revamp/common/skip_list.py and test_revamp/README.md "Validation" -- this
         # discrepancy with the legacy comment is flagged there for a human to reconcile, not
         # silently resolved either way.
         python"$ver" "$unit_test_py" --image-dataset-path "$image_path" --augmentation-name warp_perspective --batch-size $batch_size --max-width $width --max-height $height --color-format $rgb --$backend_arg -f "${output_path}WarpPerspective_${rgb_name[$rgb]}_${device_name}"
@@ -261,6 +261,6 @@ done
 
 pwd
 
-# Run the new, de-duplicated comparator (test/common/image_comparison.py) instead of the
+# Run the new, de-duplicated comparator (test_revamp/common/image_comparison.py) instead of the
 # legacy tests/python_api/image_comparison.py.
 python3 "$comparator" "$golden_output_path" "$output_path"

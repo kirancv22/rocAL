@@ -11,15 +11,15 @@
 #   1. `set -e -o pipefail` -- a build failure, a crashed unit_tests invocation, or any
 #      other non-zero exit now aborts the script loudly instead of being silently
 #      swallowed until the final comparator call reports a confusing, indirect failure.
-#   2. The final comparison call uses test/common/image_comparison.py instead of
+#   2. The final comparison call uses test_revamp/common/image_comparison.py instead of
 #      tests/cpp_api/unit_tests/pixel_comparison/image_comparison.py -- the new
 #      comparator has no name-based auto-pass and uses the explicit skip list in
-#      test/common/skip_list.py instead (see that file for exactly which cases are
+#      test_revamp/common/skip_list.py instead (see that file for exactly which cases are
 #      skipped and why).
 #   3. The five op groups that testAllScripts.sh fully comments out (ResizeCropMirror,
 #      Phase, BitwiseAnd/Or/Xor, Remap, WarpPerspective-on-host) are re-enabled here so
 #      they actually execute. Their expected-to-fail verdicts are handled by the skip
-#      list, not by never running them -- see test/README.md "Validation" for the real
+#      list, not by never running them -- see test_revamp/README.md "Validation" for the real
 #      local re-run that confirmed each is still blocked by an open upstream RPP defect.
 #   4. Every invocation goes through run_unit_test() (defined below) instead of calling
 #      ./unit_tests directly. unit_tests.cpp (left unmodified) deliberately rejects a
@@ -202,8 +202,8 @@ do
         run_unit_test 8 "$caffe2_classification_path" "${output_path}CropCenter_${rgb_name[$rgb]}_${device_name}" $width $height 52 $device $rgb 0 $display
         # Re-enabled (was commented out in testAllScripts.sh under ROCM-33746/AICV-206).
         # Expected to be caught by the "ResizeCropMirror_*" skip-list entry: RPP's bilinear
-        # sampler defect for resize_crop_mirror is still open (see test/common/skip_list.py
-        # and test/README.md "Validation" for the real local re-run that confirmed this).
+        # sampler defect for resize_crop_mirror is still open (see test_revamp/common/skip_list.py
+        # and test_revamp/README.md "Validation" for the real local re-run that confirmed this).
         run_unit_test 8 "$caffe2_classification_path" "${output_path}ResizeCropMirror_${rgb_name[$rgb]}_${device_name}" $width $height 53 $device $rgb 0 $display
         run_unit_test 8 "$caffe2_classification_path" "${output_path}Snow_${rgb_name[$rgb]}_${device_name}" $width $height 41 $device $rgb 0 $display
 
@@ -322,8 +322,8 @@ do
         # 45, ...) (default BILINEAR interpolation), an open RPP defect that is unrelated to
         # these kernels themselves. Empirically re-confirmed locally on gfx1201: HOST fails for
         # real, HIP passes cleanly -- see the "Phase_*_host"/"BitwiseAnd_*_host"/
-        # "BitwiseOr_*_host"/"BitwiseXor_*_host" entries in test/common/skip_list.py and
-        # test/README.md "Validation" for the exact numbers. Only the HOST verdict is skipped;
+        # "BitwiseOr_*_host"/"BitwiseXor_*_host" entries in test_revamp/common/skip_list.py and
+        # test_revamp/README.md "Validation" for the exact numbers. Only the HOST verdict is skipped;
         # HIP is verified for real.
         run_unit_test 2 "$coco_detection_path" "${output_path}Phase_${rgb_name[$rgb]}_${device_name}" $width $height 75 $device $rgb 1 $display
         run_unit_test 2 "$coco_detection_path" "${output_path}Threshold_${rgb_name[$rgb]}_${device_name}" $width $height 76 $device $rgb 1 $display
@@ -331,7 +331,7 @@ do
         # RPP bug that blackens in-bounds output on HOST). The real, empirical re-run on gfx1201
         # shows the OPPOSITE of that legacy assumption: HOST passes cleanly and HIP fails
         # reproducibly. The "WarpPerspective_*_hip" skip-list entry suppresses only the HIP
-        # verdict; HOST is verified for real. See test/common/skip_list.py and test/README.md
+        # verdict; HOST is verified for real. See test_revamp/common/skip_list.py and test_revamp/README.md
         # "Validation" -- this discrepancy with the legacy comment is flagged there for a human
         # to reconcile, not silently resolved either way.
         run_unit_test 2 "$coco_detection_path" "${output_path}WarpPerspective_${rgb_name[$rgb]}_${device_name}" $width $height 77 $device $rgb 1 $display
@@ -393,6 +393,6 @@ done
 
 pwd
 
-# Run the new, de-duplicated comparator (test/common/image_comparison.py) instead of the
+# Run the new, de-duplicated comparator (test_revamp/common/image_comparison.py) instead of the
 # legacy tests/cpp_api/unit_tests/pixel_comparison/image_comparison.py.
 python3 "$comparator" "$golden_output_path" "$output_path"
