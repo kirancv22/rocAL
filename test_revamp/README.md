@@ -42,7 +42,16 @@ test_revamp/
     cmake/{gtest,grouped_tests}.cmake
     src/main.cpp               entry point + run banner (backend, fixtures, RPP version)
     src/framework/             the harness (see "Implemented" below)
-    src/tests/{augmentations,nonrpp,pipeline}/   the op suites
+    src/tests/                 one folder per test domain (full coverage scaffold):
+      augmentations/             RPP ops, A-vs-K  — brightness_test.cpp (showcase) + pending
+      nonrpp/                    operators with no RPP kernel (contract/property tests)
+      pipeline/                  end-to-end pipeline + decode sanity
+      readers/                   reader & decoder matrix (count/shape/label contract)
+      audio/                     audio decode + audio augmentations
+      video/                     video (rocDecode) + batched JPEG (rocJPEG) decode
+      voxel/                     3D / voxel augmentations
+      serialization/             pipeline serialize/deserialize round-trip
+      performance/               throughput (non-gating CI tier)
     selftest/                  framework_selftest.cpp — proves the framework itself can fail
   fixtures/          Phase 1   generate_fixtures.py — synthetic data, no stored goldens
   python_api/        Phase 2+  pytest suite (slot reserved)
@@ -107,32 +116,48 @@ The framework is complete enough to write and run op suites today:
 | `tests/op_test_base.h` | `RocalOpTest` base fixture; per-op `OpName()`, skip-on-SetUp, `GridU8()` |
 | `selftest/framework_selftest.cpp` | pure-CPU checks of the framework; builds with no rocAL/RPP present |
 
-### Covered — op suites written so far (worked examples / templates)
+### Covered — the single showcase suite
 
-These exist as the pattern to copy, **not** as full coverage. Each follows:
+Exactly **one** op suite is kept in-tree as the worked example every other suite copies — the
+rest of the op suites are implemented separately, on their own branches, so this folder stays a
+clean reference skeleton rather than a half-finished matrix. The showcase follows:
 `DecodeFixture → RunOp(rocalXxxFixed) → CallRppXxx → EXPECT_TENSOR_NEAR`, over `GridU8()`.
 
 | Suite file | Ops | Oracle |
 |---|---|---|
 | `augmentations/brightness_test.cpp` | Brightness | `CallRppBrightness` (A-vs-K) |
-| `augmentations/color_ops_test.cpp` | Gamma, Contrast, Exposure, ColorTemperature | A-vs-K |
-| `augmentations/effects_ops_test.cpp` | Vignette | A-vs-K |
-| `augmentations/flip_test.cpp` | Flip | A-vs-K |
-| `nonrpp/distribution_test.cpp` | UniformDistribution, NormalDistribution, PythonFunction | property/contract (no pixel oracle) |
-| `pipeline/decode_fixture_test.cpp` | — | decode sanity: fixture decodes to a well-formed tensor |
 
-That is **7 RPP-backed ops** (with matching `CallRpp*` oracles) + 3 non-RPP contract tests +
-1 pipeline sanity test.
+Correspondingly, `src/framework/rpp_oracle.{h,cpp}` ships only `CallRppBrightness`; each new op
+adds its own `CallRpp*` next to its suite, following the same `RunRppU8` pattern.
+
+### Coverage scaffold vs. legacy `tests/`
+
+Every legacy test group now has a destination folder under `src/tests/` with a `README.md`
+describing what it will contain and how it decides pass/fail. The folders exist (and are tracked)
+so coverage can be filled in file-by-file without restructuring:
+
+| `src/tests/` folder | Replaces legacy group(s) | Status |
+|---|---|---|
+| `augmentations/` | `unit_tests` (augmentation matrix) | **1 op (Brightness) done**, ~60 pending |
+| `nonrpp/` | random/generator & host-fn cases in `unit_tests` | scaffold |
+| `pipeline/` | `basic_test*`, `image_augmentation` | scaffold |
+| `readers/` | `external_source`, `multiple_dataloaders_test`, `dataloader`, `dataloader_tf` | scaffold |
+| `audio/` | `audio_tests` | scaffold |
+| `video/` | `video_tests` (rocDecode + rocJPEG) | scaffold |
+| `voxel/` | `voxel_augmentations_test` | scaffold |
+| `serialization/` | `serialization_test` | scaffold |
+| `performance/` | `performance_tests`, `performance_tests_with_depth` | scaffold (non-gating) |
 
 ### Pending
 
-- **Op coverage:** the remaining ~68 RPP-backed ops and the full 146-case port from the legacy
+- **Op coverage:** the remaining ~60 RPP-backed ops and the full case port from the legacy
   `unit_tests.cpp` switch. Each is a new `*_test.cpp` + a `CallRpp*` oracle, following the
-  brightness template.
+  brightness template. Being implemented separately.
+- **Domain suites:** fill in the `readers/ audio/ video/ voxel/ serialization/ performance/`
+  scaffolds (each folder's `README.md` lists its planned suites).
 - **Wider grid:** F16/F32 dtypes (the oracle currently materializes U8 only — `GridU8()`).
-- **Readers / decoders / full-pipeline suites.**
 - **Phases 2–6:** pytest API suite (`python_api/`), API-contract tests, fixture formats beyond
-  JPEG, reader matrix, CI tiering (`test_categories.yaml`).
+  JPEG, CI tiering (`test_categories.yaml`).
 - **Validation:** nothing here has been built or run against real rocAL + RPP yet (no GPU/ROCm
   in the dev environment). Only `rocal_framework_selftest` (pure CPU) is independently runnable.
   Phase 0 (skip list + comparator + runners) was validated on gfx1201 in the originating PR.

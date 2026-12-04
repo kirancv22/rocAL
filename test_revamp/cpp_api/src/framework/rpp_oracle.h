@@ -17,26 +17,11 @@
 namespace rocal_test {
 
 // out = alpha*in + beta, clamped. Mirrors rocalBrightnessFixed.
+//
+// Brightness is the single worked-example oracle kept in-tree (see
+// src/tests/augmentations/brightness_test.cpp). The oracles for the remaining ops land
+// alongside their suites as each op is implemented, following this same RunRppU8 pattern.
 HostTensor CallRppBrightness(const HostTensor& decoded, float alpha, float beta);
-
-// Mirrors rocalGammaFixed.
-HostTensor CallRppGamma(const HostTensor& decoded, float gamma);
-
-// Mirrors rocalContrastFixed.
-HostTensor CallRppContrast(const HostTensor& decoded, float contrast_factor,
-                           float contrast_center);
-
-// Mirrors rocalExposureFixed.
-HostTensor CallRppExposure(const HostTensor& decoded, float exposure_factor);
-
-// Mirrors rocalColorTempFixed (the node passes the adjustment straight to RPP).
-HostTensor CallRppColorTemperature(const HostTensor& decoded, int adjustment);
-
-// Effects op class. Mirrors rocalVignetteFixed (the node passes sdev straight to RPP).
-HostTensor CallRppVignette(const HostTensor& decoded, float sdev);
-
-// Geometric (non-color) op class. Mirrors rocalFlipFixed.
-HostTensor CallRppFlip(const HostTensor& decoded, int horizontal, int vertical);
 
 }  // namespace rocal_test
 
